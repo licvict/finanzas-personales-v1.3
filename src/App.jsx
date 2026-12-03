@@ -8,6 +8,7 @@ import {
   evaluateMonthBudget,
   evaluateMonthTransactions,
   computeYearAccountBalances,
+  getUnclosedCulminatedPreviousMonths,
   convertCents,
 } from './utils/financeEngine';
 import Header from './components/Header';
@@ -19,7 +20,7 @@ import CashflowView from './components/CashflowView';
 import DashboardView from './components/DashboardView';
 import RatesView from './components/RatesView';
 
-const STORAGE_KEY = 'afp_ve_state_v1';
+const STORAGE_KEY = 'afp_ve_state_v13';
 
 const uid = (prefix = 'id') =>
   `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
@@ -30,10 +31,12 @@ export default function App() {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (parsed && parsed.years && parsed.activeYear) return parsed;
+        if (parsed && parsed.years && parsed.activeYear !== undefined) {
+          return parsed;
+        }
       }
     } catch {
-      // Fallback al estado inicial en cero
+      // Fallback limpio
     }
     return createInitialAppState();
   });
@@ -44,7 +47,7 @@ export default function App() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch {
-      // Ignorar errores de cuota
+      // Ignorar errores de almacenamiento
     }
   }, [state]);
 
@@ -59,17 +62,19 @@ export default function App() {
   const activeRate = useMemo(() => {
     return (
       state.rates.find((r) => r.id === state.activeRateId) ||
-      state.rates[state.rates.length - 1] || { value: 50.0 }
+      state.rates[state.rates.length - 1] || { value: 937.0 }
     );
   }, [state.rates, state.activeRateId]);
+
+  const rateVal = Number(activeRate?.value || 937);
 
   const txSummary = useMemo(() => {
     return evaluateMonthTransactions(activeMonthData);
   }, [activeMonthData]);
 
   const budgetSummary = useMemo(() => {
-    return evaluateMonthBudget(activeMonthData, txSummary.totalIncomeUSDCents);
-  }, [activeMonthData, txSummary.totalIncomeUSDCents]);
+    return evaluateMonthBudget(activeMonthData, txSummary.totalIncomeUSDCents, rateVal);
+  }, [activeMonthData, txSummary.totalIncomeUSDCents, rateVal]);
 
   const yearBalancesChain = useMemo(() => {
     return computeYearAccountBalances(activeYearData, state.accounts);
@@ -77,7 +82,14 @@ export default function App() {
 
   const monthAccountBalances = yearBalancesChain[state.activeMonth] || {};
 
-  // Helper para actualizar el mes activo
+  const unclosedPreviousMonths = useMemo(() => {
+    return getUnclosedCulminatedPreviousMonths(
+      activeYearData,
+      state.activeYear,
+      state.activeMonth
+    );
+  }, [activeYearData, state.activeYear, state.activeMonth]);
+
   const updateActiveMonth = (updater) => {
     setState((prev) => {
       const yearObj = prev.years[prev.activeYear] || createInitialYearData();
@@ -101,7 +113,7 @@ export default function App() {
     });
   };
 
-  // Gestión de Tasas BCV
+  // Tasas BCV
   const handleQuickUpdateRate = (newVal) => {
     const newRate = {
       id: uid('rate'),
@@ -135,25 +147,26 @@ export default function App() {
     });
   };
 
-  // Cierre de Mes Manual (Modo Solo Lectura)
-  const handleCloseMonth = (monthIdx) => {
+  // Cierre de Mes(es) Anterior(es)
+  const handleClosePreviousMonths = (monthIndices) => {
     setState((prev) => {
       const yearObj = prev.years[prev.activeYear] || createInitialYearData();
-      const targetMonth = yearObj.months[monthIdx] || createEmptyMonth();
+      const nextMonths = { ...yearObj.months };
+      monthIndices.forEach((mIdx) => {
+        nextMonths[mIdx] = {
+          ...(nextMonths[mIdx] || createEmptyMonth()),
+          closed: true,
+          closedAt: new Date().toISOString(),
+        };
+      });
+
       return {
         ...prev,
         years: {
           ...prev.years,
           [prev.activeYear]: {
             ...yearObj,
-            months: {
-              ...yearObj.months,
-              [monthIdx]: {
-                ...targetMonth,
-                closed: true,
-                closedAt: new Date().toISOString(),
-              },
-            },
+            months: nextMonths,
           },
         },
       };
@@ -166,9 +179,7 @@ export default function App() {
       const closingYear = prev.activeYear;
       const nextYear = closingYear + 1;
       const yearObj = prev.years[closingYear] || createInitialYearData();
-      const rateVal = activeRate?.value || 50;
 
-      // Calcular totales consolidados del año que cierra
       let totalIncomeUSDCents = 0;
       let totalExpenseUSDCents = 0;
 
@@ -180,7 +191,6 @@ export default function App() {
         });
       }
 
-      // Saldos reales de cierre de Diciembre pasan como saldo base de Enero del año siguiente
       const decBalances = yearBalancesChain[11] || {};
       const nextBaseBalancesCents = {};
       prev.accounts.forEach((acc) => {
@@ -192,7 +202,8 @@ export default function App() {
 
       if (copyBudgetStructure) {
         const currentItems = yearObj.months[prev.activeMonth]?.budgetItems || [];
-        nextYearObj.months[0].frequency = yearObj.months[prev.activeMonth]?.frequency || 'mensual';
+        nextYearObj.months[0].frequency =
+          yearObj.months[prev.activeMonth]?.frequency || 'mensual';
         nextYearObj.months[0].budgetItems = currentItems.map((item) => ({
           ...item,
           id: uid('b'),
@@ -222,21 +233,6 @@ export default function App() {
     });
   };
 
-  // Gestión de Años
-  const handleCreateNewYear = () => {
-    const maxYear = Math.max(...Object.keys(state.years).map(Number));
-    const newYear = maxYear + 1;
-    setState((prev) => ({
-      ...prev,
-      activeYear: newYear,
-      activeMonth: 0,
-      years: {
-        ...prev.years,
-        [newYear]: createInitialYearData(),
-      },
-    }));
-  };
-
   // CRUD Presupuesto
   const handleChangeFrequency = (frequency) => {
     updateActiveMonth((m) => ({ ...m, frequency }));
@@ -263,7 +259,7 @@ export default function App() {
     }));
   };
 
-  // CRUD Registro (Ingresos, Gastos, Compra/Venta $)
+  // CRUD Registro
   const handleAddTransaction = (tx) => {
     updateActiveMonth((m) => ({
       ...m,
@@ -285,18 +281,11 @@ export default function App() {
     }));
   };
 
-  // CRUD Cuentas Flujo de Caja
+  // CRUD Flujo de Caja
   const handleAddAccount = (acc) => {
     setState((prev) => ({
       ...prev,
       accounts: [...prev.accounts, { ...acc, id: uid('acc') }],
-    }));
-  };
-
-  const handleDeleteAccount = (accId) => {
-    setState((prev) => ({
-      ...prev,
-      accounts: prev.accounts.filter((a) => a.id !== accId),
     }));
   };
 
@@ -325,12 +314,13 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-slate-200 flex justify-center">
-      <div className="w-full max-w-[430px] min-h-screen bg-slate-50 flex flex-col shadow-xl relative">
+      <div className="w-full max-w-[430px] min-h-screen bg-[#f4f6f9] flex flex-col shadow-xl relative">
         <Header
           activeYear={state.activeYear}
           availableYears={availableYears}
-          onSelectYear={(y) => setState((prev) => ({ ...prev, activeYear: y, activeMonth: 0 }))}
-          onCreateNewYear={handleCreateNewYear}
+          onSelectYear={(y) =>
+            setState((prev) => ({ ...prev, activeYear: y, activeMonth: 0 }))
+          }
           activeMonth={state.activeMonth}
           onSelectMonth={(m) => setState((prev) => ({ ...prev, activeMonth: m }))}
           monthsData={activeYearData.months}
@@ -344,12 +334,12 @@ export default function App() {
             <HomeView
               activeYear={state.activeYear}
               activeMonth={state.activeMonth}
-              monthData={activeMonthData}
               activeRate={activeRate}
               budgetSummary={budgetSummary}
               txSummary={txSummary}
+              unclosedPreviousMonths={unclosedPreviousMonths}
               onNavigate={setActiveTab}
-              onCloseMonth={handleCloseMonth}
+              onClosePreviousMonths={handleClosePreviousMonths}
               onAnnualClose={handleAnnualClose}
               archivedYears={state.archivedYears}
             />
@@ -361,7 +351,6 @@ export default function App() {
               monthData={activeMonthData}
               activeRate={activeRate}
               budgetSummary={budgetSummary}
-              totalIncomeUSDCents={txSummary.totalIncomeUSDCents}
               onChangeFrequency={handleChangeFrequency}
               onAddBudgetItem={handleAddBudgetItem}
               onUpdateBudgetItem={handleUpdateBudgetItem}
@@ -380,7 +369,6 @@ export default function App() {
               onAddTransaction={handleAddTransaction}
               onUpdateTransaction={handleUpdateTransaction}
               onDeleteTransaction={handleDeleteTransaction}
-              onNavigateCashflow={() => setActiveTab('cashflow')}
             />
           )}
 
@@ -392,14 +380,12 @@ export default function App() {
               monthAccountBalances={monthAccountBalances}
               baseBalancesCents={activeYearData.baseBalancesCents}
               onAddAccount={handleAddAccount}
-              onDeleteAccount={handleDeleteAccount}
               onUpdateBaseBalance={handleUpdateBaseBalance}
             />
           )}
 
           {activeTab === 'dashboard' && (
             <DashboardView
-              activeYear={state.activeYear}
               activeMonth={state.activeMonth}
               accounts={state.accounts}
               activeRate={activeRate}
@@ -421,7 +407,10 @@ export default function App() {
           )}
         </main>
 
-        <BottomNav activeTab={activeTab} onSelectTab={setActiveTab} />
+        {/* Barra de navegación inferior en todas las vistas menos en Inicio */}
+        {activeTab !== 'home' && (
+          <BottomNav activeTab={activeTab} onSelectTab={setActiveTab} />
+        )}
       </div>
     </div>
   );
