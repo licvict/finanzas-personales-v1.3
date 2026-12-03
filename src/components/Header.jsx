@@ -1,12 +1,11 @@
 import React, { useState } from 'react';
-import { Calendar, Lock, RefreshCw, Check, PlusCircle } from 'lucide-react';
-import { MONTHS } from '../data/initialState';
+import { Pencil, RefreshCw, Check, Lock } from 'lucide-react';
+import { MONTHS_SHORT } from '../data/initialState';
 
 export default function Header({
   activeYear,
   availableYears,
   onSelectYear,
-  onCreateNewYear,
   activeMonth,
   onSelectMonth,
   monthsData,
@@ -15,7 +14,9 @@ export default function Header({
   onNavigateRates,
 }) {
   const [editingRate, setEditingRate] = useState(false);
-  const [rateInput, setRateInput] = useState(activeRate?.value?.toString() || '50.00');
+  const [rateInput, setRateInput] = useState(
+    Number(activeRate?.value || 937).toFixed(2)
+  );
 
   const handleSaveRate = (e) => {
     e.preventDefault();
@@ -27,104 +28,94 @@ export default function Header({
   };
 
   return (
-    <header className="sticky top-0 z-30 bg-slate-900 text-white shadow-md">
-      {/* Fila superior: Marca, Selector de Año y Tasa BCV */}
-      <div className="flex items-center justify-between px-3.5 pt-3 pb-2 border-b border-slate-800">
-        <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1.5 bg-slate-800 px-2.5 py-1.5 rounded-lg border border-slate-700">
-            <Calendar className="w-3.5 h-3.5 text-emerald-400" />
-            <select
-              value={activeYear}
-              onChange={(e) => onSelectYear(Number(e.target.value))}
-              aria-label="Seleccionar año"
-              className="bg-transparent text-xs font-bold text-white focus:outline-none cursor-pointer"
-            >
-              {availableYears.map((y) => (
-                <option key={y} value={y} className="bg-slate-900 text-white">
-                  {y}
-                </option>
-              ))}
-            </select>
-          </div>
-          <button
-            type="button"
-            onClick={onCreateNewYear}
-            title="Agregar año"
-            className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700"
+    <header className="sticky top-0 z-30 bg-[#0b132b] text-white shadow-md">
+      {/* Barra superior: FINANZAS VE + Selector Año + BCV */}
+      <div className="flex items-center justify-between px-3.5 pt-3 pb-2.5 gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="text-xs font-black tracking-wider text-emerald-400 uppercase truncate">
+            FINANZAS VE
+          </span>
+          <select
+            value={activeYear}
+            onChange={(e) => onSelectYear(Number(e.target.value))}
+            aria-label="Seleccionar año"
+            className="bg-[#1c2541] text-white text-xs font-bold px-2.5 py-1 rounded-lg border border-slate-700 focus:outline-none cursor-pointer"
           >
-            <PlusCircle className="w-3.5 h-3.5" />
-          </button>
+            {availableYears.map((y) => (
+              <option key={y} value={y} className="bg-[#0b132b] text-white">
+                {y}
+              </option>
+            ))}
+          </select>
         </div>
 
-        {/* Indicador / Editor rápido de Tasa BCV */}
+        {/* Píldora Tasa BCV con lápiz editar y botón actualizar */}
         {editingRate ? (
           <form onSubmit={handleSaveRate} className="flex items-center gap-1">
-            <span className="text-[11px] text-slate-400">Bs.</span>
             <input
               type="number"
               step="0.01"
               min="0.01"
               value={rateInput}
               onChange={(e) => setRateInput(e.target.value)}
-              className="w-20 px-2 py-1 text-xs font-bold text-slate-900 bg-white rounded focus:outline-none"
+              className="w-20 px-2 py-1 text-xs font-bold text-slate-900 bg-white rounded-lg focus:outline-none"
               autoFocus
             />
             <button
               type="submit"
-              className="p-1 bg-emerald-500 hover:bg-emerald-600 text-slate-950 rounded"
+              className="p-1.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 rounded-lg"
               title="Guardar tasa"
             >
               <Check className="w-3.5 h-3.5" />
             </button>
           </form>
         ) : (
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-2 bg-[#1c2541] px-2.5 py-1 rounded-xl border border-slate-700/80">
+            <span className="text-[10px] font-bold text-slate-300 uppercase">BCV</span>
+            <span className="text-xs font-extrabold text-emerald-400">
+              Bs. {Number(activeRate?.value || 0).toFixed(2)}
+            </span>
             <button
               type="button"
               onClick={() => {
-                setRateInput(activeRate?.value?.toString() || '50.00');
+                setRateInput(Number(activeRate?.value || 937).toFixed(2));
                 setEditingRate(true);
               }}
-              className="flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 px-2.5 py-1.5 rounded-lg border border-slate-700 transition"
-              title="Edición rápida de Tasa BCV"
+              className="text-slate-300 hover:text-white p-0.5"
+              title="Editar tasa BCV"
             >
-              <span className="text-[10px] uppercase tracking-wider text-slate-400">BCV</span>
-              <span className="text-xs font-bold text-emerald-400">
-                Bs. {Number(activeRate?.value || 0).toFixed(2)}
-              </span>
+              <Pencil className="w-3 h-3" />
             </button>
             <button
               type="button"
               onClick={onNavigateRates}
-              className="p-1.5 bg-slate-800 hover:bg-slate-700 rounded-lg border border-slate-700 text-slate-300"
-              title="Historial de tasas BCV"
+              className="text-slate-300 hover:text-emerald-400 p-0.5"
+              title="Historial y actualización de tasas BCV"
             >
-              <RefreshCw className="w-3.5 h-3.5" />
+              <RefreshCw className="w-3 h-3" />
             </button>
           </div>
         )}
       </div>
 
-      {/* Cinta deslizante horizontal de los 12 meses */}
-      <div className="flex items-center gap-1.5 px-3 py-2 overflow-x-auto no-scrollbar bg-slate-950/60">
-        {MONTHS.map((name, idx) => {
+      {/* Cinta horizontal de meses */}
+      <div className="flex items-center gap-1.5 px-3 pb-2.5 overflow-x-auto no-scrollbar">
+        {MONTHS_SHORT.map((shortName, idx) => {
           const isSelected = idx === activeMonth;
-          const isClosed = monthsData?.[idx]?.closed;
+          const isClosed = Boolean(monthsData?.[idx]?.closed);
           return (
             <button
-              key={name}
+              key={shortName}
               type="button"
               onClick={() => onSelectMonth(idx)}
-              className={`shrink-0 flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold transition ${
+              className={`shrink-0 flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold transition ${
                 isSelected
-                  ? 'bg-emerald-500 text-slate-950 shadow-sm'
-                  : isClosed
-                  ? 'bg-slate-800/80 text-slate-400 border border-slate-700'
-                  : 'bg-slate-800 text-slate-200 hover:bg-slate-700'
+                  ? 'bg-[#1f4068] text-white ring-1 ring-sky-400/50'
+                  : 'bg-[#16213e] text-slate-300 hover:bg-[#1f4068]/60'
               }`}
             >
-              <span>{name.slice(0, 3)}</span>
-              {isClosed && <Lock className="w-3 h-3 text-rose-400" />}
+              <span>{shortName}</span>
+              {isClosed && <Lock className="w-2.5 h-2.5 text-rose-400" />}
             </button>
           );
         })}
