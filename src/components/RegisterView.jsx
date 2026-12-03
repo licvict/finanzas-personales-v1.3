@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import {
-  Plus,
   Trash2,
   Edit3,
   ArrowRightLeft,
@@ -9,7 +8,7 @@ import {
   Check,
   X,
 } from 'lucide-react';
-import { BLOCKS_META, BS_PAYMENT_METHODS, MONTHS } from '../data/initialState';
+import { BLOCKS_META, BS_PAYMENT_METHODS } from '../data/initialState';
 import {
   toCents,
   fromCents,
@@ -22,7 +21,6 @@ import {
 } from '../utils/financeEngine';
 
 export default function RegisterView({
-  activeMonth,
   monthData,
   accounts,
   activeRate,
@@ -48,7 +46,7 @@ export default function RegisterView({
   const [expBlock, setExpBlock] = useState('variables');
   const [expConcept, setExpConcept] = useState('');
   const [expAmount, setExpAmount] = useState('');
-  const [expCurrency, setExpCurrency] = useState('BS'); // Alternar entre Bs y $
+  const [expCurrency, setExpCurrency] = useState('BS');
   const [expAccountId, setExpAccountId] = useState('');
   const [expMethodId, setExpMethodId] = useState('pago_movil');
   const [expCustomFeePct, setExpCustomFeePct] = useState('3.00');
@@ -69,27 +67,33 @@ export default function RegisterView({
   const bsAccounts = accounts.filter((a) => a.currency === 'BS');
   const usdAccounts = accounts.filter((a) => a.currency === 'USD');
 
+  // Mantiene sincronizada la lista desplegable de bancos en Ingresos con Flujo de Caja
   useEffect(() => {
-    const validInc = accounts.filter((a) => a.currency === incCurrency);
-    if (!validInc.some((a) => a.id === incAccountId)) {
-      setIncAccountId(validInc[0]?.id || '');
+    if (accounts.length === 0) {
+      setIncAccountId('');
+      return;
     }
-  }, [accounts, incCurrency, incAccountId]);
+    if (!accounts.some((a) => a.id === incAccountId)) {
+      const firstAcc = accounts[0];
+      setIncAccountId(firstAcc.id);
+      setIncCurrency(firstAcc.currency);
+    }
+  }, [accounts, incAccountId]);
 
   useEffect(() => {
     if (!accounts.some((a) => a.id === expAccountId)) {
-      const defaultAcc = bsAccounts[0] || accounts[0];
+      const defaultAcc = accounts[0];
       setExpAccountId(defaultAcc?.id || '');
       if (defaultAcc) setExpCurrency(defaultAcc.currency);
     }
-  }, [accounts, bsAccounts, expAccountId]);
+  }, [accounts, expAccountId]);
 
   useEffect(() => {
     const acc = accounts.find((a) => a.id === expAccountId);
     if (!acc) return;
     setExpCurrency(acc.currency);
     if (acc.type === 'nacional_usd') {
-      setExpCustomFeePct('3.00'); // IGTF por defecto en Banco Nacional Moneda Extranjera
+      setExpCustomFeePct('3.00');
     } else if (acc.type === 'externo_usd') {
       setExpCustomFeePct(String(acc.defaultFeePercent ?? 0));
     }
@@ -114,11 +118,28 @@ export default function RegisterView({
     }
   }, [fxAction, accounts, bsAccounts, usdAccounts, fxSourceAccountId, fxDestAccountId]);
 
+  // Al elegir un banco en Ingresos, ajusta automáticamente la moneda correspondiente al banco
+  const handleSelectIncomeAccount = (accId) => {
+    setIncAccountId(accId);
+    const chosen = accounts.find((a) => a.id === accId);
+    if (chosen) {
+      setIncCurrency(chosen.currency);
+    }
+  };
+
+  // Al cambiar moneda en Ingresos, selecciona la primera cuenta compatible si existe
+  const handleChangeIncomeCurrency = (newCurr) => {
+    setIncCurrency(newCurr);
+    const compatible = accounts.find((a) => a.currency === newCurr);
+    if (compatible) {
+      setIncAccountId(compatible.id);
+    }
+  };
+
   // Cálculos en vivo para Gastos
   const selectedExpAccount = accounts.find((a) => a.id === expAccountId);
   const expRawCents = toCents(expAmount);
 
-  // Convertimos a la moneda de la cuenta origen si el usuario alternó moneda
   const expAccountAmountCents = selectedExpAccount
     ? convertCents(expRawCents, expCurrency, selectedExpAccount.currency, rateVal)
     : expRawCents;
@@ -156,15 +177,24 @@ export default function RegisterView({
   const handleAddIncome = (e) => {
     e.preventDefault();
     if (isClosed) return;
-    const amountCents = toCents(incAmount);
-    if (!incConcept.trim() || amountCents <= 0 || !incAccountId) return;
+    const rawIncCents = toCents(incAmount);
+    const targetAccount = accounts.find((a) => a.id === incAccountId);
+    if (!incConcept.trim() || rawIncCents <= 0 || !targetAccount) return;
+
+    // Si el usuario ingresó en moneda distinta a la cuenta destino, convertimos a la moneda nativa de la cuenta
+    const finalAccountCents = convertCents(
+      rawIncCents,
+      incCurrency,
+      targetAccount.currency,
+      rateVal
+    );
 
     onAddTransaction({
       type: 'income',
       concept: incConcept.trim(),
-      amountCents,
-      currency: incCurrency,
-      accountId: incAccountId,
+      amountCents: finalAccountCents,
+      currency: targetAccount.currency,
+      accountId: targetAccount.id,
       rateAtTx: rateVal,
       date: new Date().toISOString().slice(0, 10),
     });
@@ -328,7 +358,7 @@ export default function RegisterView({
               <div className="col-span-5 flex rounded-xl bg-[#162447] border border-slate-700 overflow-hidden">
                 <select
                   value={incCurrency}
-                  onChange={(e) => setIncCurrency(e.target.value)}
+                  onChange={(e) => handleChangeIncomeCurrency(e.target.value)}
                   className="px-2 py-2 bg-[#1c2b4f] text-xs font-extrabold text-emerald-400 border-r border-slate-700 focus:outline-none"
                 >
                   <option value="USD">$</option>
@@ -350,21 +380,24 @@ export default function RegisterView({
             <div className="grid grid-cols-12 gap-2">
               <select
                 value={incAccountId}
-                onChange={(e) => setIncAccountId(e.target.value)}
+                onChange={(e) => handleSelectIncomeAccount(e.target.value)}
                 className="col-span-8 px-3 py-2 rounded-xl bg-[#162447] border border-slate-700 text-xs text-white truncate focus:outline-none"
                 required
               >
-                {accounts
-                  .filter((a) => a.currency === incCurrency)
-                  .map((acc) => (
+                {accounts.length === 0 ? (
+                  <option value="">Agrega un banco en Flujo de Caja</option>
+                ) : (
+                  accounts.map((acc) => (
                     <option key={acc.id} value={acc.id}>
                       Banco: {acc.name} ({acc.currency})
                     </option>
-                  ))}
+                  ))
+                )}
               </select>
               <button
                 type="submit"
-                className="col-span-4 py-2 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold transition"
+                disabled={accounts.length === 0}
+                className="col-span-4 py-2 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 text-xs font-extrabold transition"
               >
                 + Sumar
               </button>
@@ -475,12 +508,17 @@ export default function RegisterView({
                   value={expAccountId}
                   onChange={(e) => setExpAccountId(e.target.value)}
                   className="px-2.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold truncate"
+                  required
                 >
-                  {accounts.map((acc) => (
-                    <option key={acc.id} value={acc.id}>
-                      {acc.name} ({acc.currency})
-                    </option>
-                  ))}
+                  {accounts.length === 0 ? (
+                    <option value="">Sin cuentas creadas</option>
+                  ) : (
+                    accounts.map((acc) => (
+                      <option key={acc.id} value={acc.id}>
+                        {acc.name} ({acc.currency})
+                      </option>
+                    ))
+                  )}
                 </select>
 
                 {selectedExpAccount?.type === 'nacional_bs' ? (
@@ -535,7 +573,8 @@ export default function RegisterView({
 
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition"
+                  disabled={accounts.length === 0}
+                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-bold transition"
                 >
                   + Registrar
                 </button>
@@ -690,7 +729,8 @@ export default function RegisterView({
 
           <button
             type="submit"
-            className="w-full flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-[#0b132b] hover:bg-slate-800 text-white text-xs font-bold"
+            disabled={!fxSourceAccountId || !fxDestAccountId}
+            className="w-full flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-[#0b132b] hover:bg-slate-800 disabled:opacity-50 text-white text-xs font-bold"
           >
             <ArrowRightLeft className="w-4 h-4 text-emerald-400" />
             Registrar {fxAction === 'compra' ? 'Compra de $' : 'Venta de $'}
@@ -780,7 +820,6 @@ export default function RegisterView({
                 );
               }
 
-              // Ingreso resaltado con el diseño oscuro del bloque superior
               if (isIncome) {
                 return (
                   <div
@@ -824,7 +863,6 @@ export default function RegisterView({
                 );
               }
 
-              // Compra / Venta $
               if (isFx) {
                 return (
                   <div
@@ -875,7 +913,6 @@ export default function RegisterView({
                 );
               }
 
-              // Gasto
               const blkMeta = BLOCKS_META[tx.block] || BLOCKS_META.variables;
               return (
                 <div
