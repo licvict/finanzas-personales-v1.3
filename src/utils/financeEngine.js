@@ -97,16 +97,20 @@ export const calculateProratedBudgetItem = (totalCents, term, paymentFrequency) 
 };
 
 // Evalúa los 4 bloques del presupuesto del mes en céntimos USD
+// Aplicando la frecuencia activa (semanal / quincenal / mensual) sobre el mes
 export const evaluateMonthBudget = (monthData, totalIncomeUSDCents, rateVal = 937) => {
   const items = monthData?.budgetItems || [];
-  const blockTotalsCents = { fijos: 0, variables: 0, deudas: 0, ahorros: 0 };
+  const freqObj = FREQUENCIES[monthData?.frequency || 'mensual'] || FREQUENCIES.mensual;
+  const divisor = freqObj.perMonthFactor || 1;
+
+  const rawBlockTotalsCents = { fijos: 0, variables: 0, deudas: 0, ahorros: 0 };
 
   const enrichedItems = items.map((item) => {
     const rawCents = item.amountCents || 0;
     const baseUSDCents =
       item.currency === 'BS' ? convertCents(rawCents, 'BS', 'USD', rateVal) : rawCents;
 
-    let periodicCents = baseUSDCents;
+    let itemMonthlyUSDCents = baseUSDCents;
     let totalInstallments = 1;
     let isManual = true;
 
@@ -120,22 +124,32 @@ export const evaluateMonthBudget = (monthData, totalIncomeUSDCents, rateVal = 93
         item.term || 'manual',
         item.paymentFrequency || 'mensual'
       );
-      periodicCents = res.periodicCents;
+      itemMonthlyUSDCents = res.periodicCents;
       totalInstallments = res.totalInstallments;
       isManual = res.isManual;
     }
 
-    if (blockTotalsCents[item.block] !== undefined) {
-      blockTotalsCents[item.block] += periodicCents;
+    if (rawBlockTotalsCents[item.block] !== undefined) {
+      rawBlockTotalsCents[item.block] += itemMonthlyUSDCents;
     }
+
+    const scaledItemCents = Math.round(itemMonthlyUSDCents / divisor);
 
     return {
       ...item,
-      periodicCents,
+      periodicCents: scaledItemCents,
+      monthlyPeriodicCents: itemMonthlyUSDCents,
       totalInstallments,
       isManual,
     };
   });
+
+  const blockTotalsCents = {
+    fijos: Math.round(rawBlockTotalsCents.fijos / divisor),
+    variables: Math.round(rawBlockTotalsCents.variables / divisor),
+    deudas: Math.round(rawBlockTotalsCents.deudas / divisor),
+    ahorros: Math.round(rawBlockTotalsCents.ahorros / divisor),
+  };
 
   const totalBudgetedUSDCents =
     blockTotalsCents.fijos +
@@ -172,6 +186,8 @@ export const evaluateMonthBudget = (monthData, totalIncomeUSDCents, rateVal = 93
     percentages,
     exceedsIncome,
     deficitUSDCents,
+    frequencyDivisor: divisor,
+    frequencyShortUnit: freqObj.shortUnit,
   };
 };
 
