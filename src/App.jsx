@@ -19,8 +19,8 @@ import RegisterView from './components/RegisterView';
 import CashflowView from './components/CashflowView';
 import DashboardView from './components/DashboardView';
 import RatesView from './components/RatesView';
+const STORAGE_KEY = 'afp_ve_state_v14';
 
-const STORAGE_KEY = 'afp_ve_state_v13';
 
 const uid = (prefix = 'id') =>
   `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
