@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Plus, CheckCircle2, Trash2, RefreshCw } from 'lucide-react';
+import { Plus, CheckCircle2, Trash2, TrendingUp } from 'lucide-react';
 
 export default function RatesView({
   rates,
@@ -28,19 +28,18 @@ export default function RatesView({
   };
 
   return (
-    <div className="p-4 space-y-4">
-      <div className="bg-slate-900 text-white rounded-2xl p-4 space-y-1">
+    <div className="p-4 space-y-3.5">
+      <div className="bg-[#0b132b] text-white rounded-2xl p-4 space-y-1">
         <div className="flex items-center gap-2">
-          <RefreshCw className="w-4 h-4 text-emerald-400" />
-          <h1 className="text-base font-extrabold">Tasas de Cambio BCV</h1>
+          <TrendingUp className="w-4 h-4 text-emerald-400" />
+          <h1 className="text-base font-extrabold">Tasas BCV</h1>
         </div>
-        <p className="text-xs text-slate-400 leading-relaxed">
-          Cada movimiento guarda su tasa histórica (<code className="text-emerald-400">rateAtTx</code>
-          ). Agregar nuevas tasas no altera operaciones anteriores.
+        <p className="text-xs text-slate-400">
+          Cada movimiento guarda su tasa (<code className="text-emerald-400">rateAtTx</code>) para
+          preservar el historial sin alterar registros previos.
         </p>
       </div>
 
-      {/* Registrar nueva tasa */}
       <form
         onSubmit={handleSubmit}
         className="bg-white rounded-2xl border border-slate-200 p-3.5 space-y-2.5"
@@ -54,7 +53,7 @@ export default function RatesView({
               type="date"
               value={date}
               onChange={(e) => setDate(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
               required
             />
           </div>
@@ -66,10 +65,10 @@ export default function RatesView({
               type="number"
               step="0.01"
               min="0.01"
-              placeholder="Ej. 52.40"
+              placeholder="Ej. 937.00"
               value={value}
               onChange={(e) => setValue(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold"
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold"
               required
             />
           </div>
@@ -77,26 +76,25 @@ export default function RatesView({
 
         <input
           type="text"
-          placeholder="Nota opcional (ej. Cierre BCV)"
+          placeholder="Nota opcional (ej. BCV Oficial)"
           value={note}
           onChange={(e) => setNote(e.target.value)}
-          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"
+          className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
         />
 
         <button
           type="submit"
-          className="w-full flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold"
+          className="w-full flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-[#0b132b] hover:bg-slate-800 text-white text-xs font-bold"
         >
           <Plus className="w-4 h-4" />
           Guardar y Activar Tasa
         </button>
       </form>
 
-      {/* Historial de Tasas */}
       <div className="space-y-2">
-        <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-          Historial Registrado ({rates.length})
-        </h2>
+        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 px-1">
+          HISTORIAL DE TASAS ({rates.length})
+        </p>
 
         {[...rates].reverse().map((r) => {
           const isActive = r.id === activeRateId;
@@ -106,8 +104,8 @@ export default function RatesView({
               onClick={() => onSelectActiveRate(r.id)}
               className={`p-3.5 rounded-2xl border flex items-center justify-between cursor-pointer transition ${
                 isActive
-                  ? 'bg-emerald-50 border-emerald-500'
-                  : 'bg-white border-slate-200 hover:border-slate-400'
+                  ? 'bg-emerald-50/70 border-emerald-500'
+                  : 'bg-white border-slate-200 hover:border-slate-300'
               }`}
             >
               <div>
@@ -134,7 +132,6 @@ export default function RatesView({
                     onDeleteRate(r.id);
                   }}
                   className="p-1.5 text-slate-400 hover:text-rose-600"
-                  title="Eliminar tasa"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
