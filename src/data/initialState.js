@@ -105,58 +105,6 @@ export const BS_PAYMENT_METHODS = [
   { id: 'transf_mismo', label: 'Transf. Mismo Banco (0.00%)', isInterbank: false },
 ];
 
-// Cuentas precreadas con saldo 0.00
-export const INITIAL_ACCOUNTS = [
-  {
-    id: 'acc_bdv_bs',
-    name: 'Banco de Venezuela (0102)',
-    type: 'nacional_bs',
-    currency: 'BS',
-    platformId: null,
-    defaultFeePercent: 0,
-  },
-  {
-    id: 'acc_banesco_bs',
-    name: 'Banesco (0134)',
-    type: 'nacional_bs',
-    currency: 'BS',
-    platformId: null,
-    defaultFeePercent: 0,
-  },
-  {
-    id: 'acc_mercantil_bs',
-    name: 'Mercantil (0105)',
-    type: 'nacional_bs',
-    currency: 'BS',
-    platformId: null,
-    defaultFeePercent: 0,
-  },
-  {
-    id: 'acc_bvc_bs',
-    name: 'Banco Venezolano de Crédito (0104)',
-    type: 'nacional_bs',
-    currency: 'BS',
-    platformId: null,
-    defaultFeePercent: 0,
-  },
-  {
-    id: 'acc_zelle_usd',
-    name: 'Efectivo USD / Zelle',
-    type: 'externo_usd',
-    currency: 'USD',
-    platformId: 'zelle',
-    defaultFeePercent: 0,
-  },
-  {
-    id: 'acc_binance_usd',
-    name: 'Binance',
-    type: 'externo_usd',
-    currency: 'USD',
-    platformId: 'binance',
-    defaultFeePercent: 0,
-  },
-];
-
 export const createEmptyMonth = () => ({
   frequency: 'mensual',
   budgetItems: [],
@@ -185,7 +133,7 @@ export const createInitialAppState = () => {
   return {
     activeYear: currentYear,
     activeMonth: currentMonth,
-    accounts: INITIAL_ACCOUNTS,
+    accounts: [], // Inicia sin bancos pre agregados; se crean desde Flujo de Caja
     rates: [
       {
         id: 'rate_init',
