@@ -3,12 +3,11 @@ import {
   PieChart,
   Receipt,
   Wallet,
-  BarChart3,
-  RefreshCw,
+  LayoutGrid,
+  TrendingUp,
+  Archive,
   Lock,
   AlertTriangle,
-  Archive,
-  CheckCircle2,
 } from 'lucide-react';
 import { MONTHS } from '../data/initialState';
 import { formatUSDFromCents, formatBSFromCents, convertCents } from '../utils/financeEngine';
@@ -16,97 +15,64 @@ import { formatUSDFromCents, formatBSFromCents, convertCents } from '../utils/fi
 export default function HomeView({
   activeYear,
   activeMonth,
-  monthData,
   activeRate,
   budgetSummary,
   txSummary,
+  unclosedPreviousMonths,
   onNavigate,
-  onCloseMonth,
+  onClosePreviousMonths,
   onAnnualClose,
   archivedYears,
 }) {
-  const [showCloseMonthModal, setShowCloseMonthModal] = useState(false);
+  const [showClosePrevModal, setShowClosePrevModal] = useState(false);
   const [showAnnualModal, setShowAnnualModal] = useState(false);
   const [copyBudgetStructure, setCopyBudgetStructure] = useState(true);
 
-  const rateVal = activeRate?.value || 50;
+  const rateVal = Number(activeRate?.value || 937);
   const incomeUSD = txSummary.totalIncomeUSDCents;
   const budgetedUSD = budgetSummary.totalBudgetedUSDCents;
-  const balanceUSD = incomeUSD - budgetedUSD;
 
-  const modules = [
-    {
-      id: 'budget',
-      title: 'Presupuesto',
-      desc: '4 bloques y prorrateo',
-      icon: PieChart,
-      color: 'bg-indigo-600 text-white',
-    },
-    {
-      id: 'register',
-      title: 'Registro',
-      desc: 'Ingresos, gastos y $',
-      icon: Receipt,
-      color: 'bg-slate-900 text-white',
-    },
-    {
-      id: 'cashflow',
-      title: 'Flujo de Caja',
-      desc: 'Bancos y monederos',
-      icon: Wallet,
-      color: 'bg-emerald-600 text-white',
-    },
-    {
-      id: 'dashboard',
-      title: 'Dashboard',
-      desc: 'Liquidez y progreso',
-      icon: BarChart3,
-      color: 'bg-amber-600 text-white',
-    },
-    {
-      id: 'rates',
-      title: 'Tasas BCV',
-      desc: `Bs. ${Number(rateVal).toFixed(2)} activa`,
-      icon: RefreshCw,
-      color: 'bg-cyan-700 text-white',
-    },
-  ];
+  const hasPendingPrev = unclosedPreviousMonths.length > 0;
+  const closePrevLabel =
+    unclosedPreviousMonths.length > 1
+      ? 'Cerrar meses anteriores'
+      : 'Cerrar mes anterior';
+
+  const prevNamesText = unclosedPreviousMonths
+    .map((mIdx) => MONTHS[mIdx])
+    .join(', ');
 
   return (
-    <div className="p-4 space-y-4">
-      {/* Tarjeta de Resumen del Período Activo */}
-      <div className="bg-slate-900 text-white rounded-2xl p-4 shadow-sm space-y-3">
-        <div className="flex items-center justify-between">
+    <div className="p-4 space-y-3.5">
+      {/* Tarjeta Oscura: Período Activo */}
+      <div className="bg-[#0b132b] text-white rounded-2xl p-4 shadow-sm space-y-3.5">
+        <div className="flex items-start justify-between gap-2">
           <div>
-            <p className="text-[11px] uppercase tracking-wider text-slate-400">Período Activo</p>
-            <h1 className="text-lg font-bold">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              PERÍODO ACTIVO
+            </p>
+            <h1 className="text-xl font-extrabold mt-0.5">
               {MONTHS[activeMonth]} {activeYear}
             </h1>
           </div>
-          {monthData?.closed ? (
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-500/20 text-rose-300 border border-rose-500/40">
-              <Lock className="w-3 h-3" /> Mes Cerrado
-            </span>
-          ) : (
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
-              <CheckCircle2 className="w-3 h-3" /> Mes Abierto
-            </span>
-          )}
+          <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#162447] text-emerald-400 border border-emerald-500/30 shrink-0">
+            Bs. {rateVal.toFixed(2).replace('.', ',')} / $
+          </span>
         </div>
 
-        <div className="grid grid-cols-2 gap-2.5 pt-1">
-          <div className="bg-slate-800/90 p-3 rounded-xl border border-slate-700/80">
-            <p className="text-[11px] text-slate-400">Ingreso Registrado</p>
-            <p className="text-base font-bold text-emerald-400 mt-0.5">
+        <div className="grid grid-cols-2 gap-3 pt-1">
+          <div>
+            <p className="text-[11px] text-slate-400">Ingreso Mensual</p>
+            <p className="text-base font-extrabold text-emerald-400 mt-0.5">
               {formatUSDFromCents(incomeUSD)}
             </p>
             <p className="text-[11px] text-slate-400">
               {formatBSFromCents(convertCents(incomeUSD, 'USD', 'BS', rateVal))}
             </p>
           </div>
-          <div className="bg-slate-800/90 p-3 rounded-xl border border-slate-700/80">
-            <p className="text-[11px] text-slate-400">Total Presupuestado</p>
-            <p className="text-base font-bold text-white mt-0.5">
+          <div>
+            <p className="text-[11px] text-slate-400">Presupuestado</p>
+            <p className="text-base font-extrabold text-white mt-0.5">
               {formatUSDFromCents(budgetedUSD)}
             </p>
             <p className="text-[11px] text-slate-400">
@@ -114,124 +80,156 @@ export default function HomeView({
             </p>
           </div>
         </div>
-
-        <div className="flex items-center justify-between pt-2 border-t border-slate-800 text-xs">
-          <span className="text-slate-400">Margen sin asignar:</span>
-          <span className={`font-bold ${balanceUSD < 0 ? 'text-rose-400' : 'text-emerald-400'}`}>
-            {formatUSDFromCents(balanceUSD)}
-          </span>
-        </div>
       </div>
 
-      {/* Cuadrícula de Acceso Directo a los 5 Módulos */}
-      <div>
-        <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2.5">
-          Módulos del Sistema
-        </h2>
-        <div className="grid grid-cols-2 gap-2.5">
-          {modules.map((mod) => {
-            const Icon = mod.icon;
-            return (
-              <button
-                key={mod.id}
-                type="button"
-                onClick={() => onNavigate(mod.id)}
-                className="flex flex-col items-start p-3.5 bg-white rounded-2xl border border-slate-200 shadow-xs hover:border-slate-400 active:scale-[0.99] transition text-left"
-              >
-                <div className={`p-2 rounded-xl ${mod.color} mb-2.5`}>
-                  <Icon className="w-5 h-5" />
-                </div>
-                <span className="text-sm font-bold text-slate-900">{mod.title}</span>
-                <span className="text-[11px] text-slate-500 mt-0.5">{mod.desc}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      {/* Botón Cierre de Mes (solo cuando hay meses anteriores culminados sin cerrar) */}
+      {hasPendingPrev && (
+        <button
+          type="button"
+          onClick={() => setShowClosePrevModal(true)}
+          className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-2xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-300 text-xs font-extrabold transition"
+        >
+          <Lock className="w-4 h-4 text-rose-600" />
+          {closePrevLabel} ({prevNamesText})
+        </button>
+      )}
 
-      {/* Controles de Cierre de Mes Manual y Cierre Anual */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-3.5 space-y-2.5">
-        <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-          Control Contable y Cierres
-        </h3>
-
-        {!monthData?.closed ? (
-          <button
-            type="button"
-            onClick={() => setShowCloseMonthModal(true)}
-            className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition"
-          >
-            <Lock className="w-4 h-4" />
-            Cierre de mes ({MONTHS[activeMonth]})
-          </button>
-        ) : (
-          <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 flex items-center gap-2">
-            <Lock className="w-4 h-4 shrink-0 text-rose-600" />
-            <span>
-              <strong>{MONTHS[activeMonth]}</strong> está cerrado en modo solo lectura.
-            </span>
+      {/* Fila 1: Presupuesto y Registro */}
+      <div className="grid grid-cols-2 gap-3">
+        <button
+          type="button"
+          onClick={() => onNavigate('budget')}
+          className="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-2xs hover:border-slate-400 active:scale-[0.99] transition text-left space-y-2.5"
+        >
+          <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center">
+            <PieChart className="w-5 h-5" />
           </div>
-        )}
+          <div>
+            <p className="text-sm font-extrabold text-slate-900">Presupuesto</p>
+            <p className="text-[11px] text-slate-500 leading-snug mt-0.5">
+              4 bloques, cuotas y metas prorrateadas
+            </p>
+          </div>
+        </button>
 
         <button
           type="button"
-          onClick={() => setShowAnnualModal(true)}
-          className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition"
+          onClick={() => onNavigate('register')}
+          className="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-2xs hover:border-slate-400 active:scale-[0.99] transition text-left space-y-2.5"
         >
-          <Archive className="w-4 h-4" />
-          Cierre Anual {activeYear} → {activeYear + 1}
+          <div className="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center">
+            <Receipt className="w-5 h-5" />
+          </div>
+          <div>
+            <p className="text-sm font-extrabold text-slate-900">Registro</p>
+            <p className="text-[11px] text-slate-500 leading-snug mt-0.5">
+              Ingresos, gastos y comisiones VE
+            </p>
+          </div>
         </button>
       </div>
 
-      {/* Historial de Años Archivados */}
+      {/* Fila 2: Flujo de Caja y Dashboard */}
+      <div className="grid grid-cols-2 gap-3">
+        <button
+          type="button"
+          onClick={() => onNavigate('cashflow')}
+          className="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-2xs hover:border-slate-400 active:scale-[0.99] transition text-left space-y-2.5"
+        >
+          <div className="w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center">
+            <Wallet className="w-5 h-5" />
+          </div>
+          <div>
+            <p className="text-sm font-extrabold text-slate-900">Flujo de Caja</p>
+            <p className="text-[11px] text-slate-500 leading-snug mt-0.5">
+              Bancos y divisas en moneda nativa
+            </p>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigate('dashboard')}
+          className="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-2xs hover:border-slate-400 active:scale-[0.99] transition text-left space-y-2.5"
+        >
+          <div className="w-9 h-9 rounded-xl bg-[#0b132b] text-white flex items-center justify-center">
+            <LayoutGrid className="w-5 h-5" />
+          </div>
+          <div>
+            <p className="text-sm font-extrabold text-slate-900">Dashboard</p>
+            <p className="text-[11px] text-slate-500 leading-snug mt-0.5">
+              Disponible real, deudas y ahorros
+            </p>
+          </div>
+        </button>
+      </div>
+
+      {/* Tarjeta Ancha: Tasas BCV */}
+      <button
+        type="button"
+        onClick={() => onNavigate('rates')}
+        className="w-full bg-white rounded-2xl p-4 border border-slate-200/90 shadow-2xs hover:border-slate-400 active:scale-[0.99] transition text-left space-y-2"
+      >
+        <div className="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center">
+          <TrendingUp className="w-5 h-5" />
+        </div>
+        <div>
+          <p className="text-sm font-extrabold text-slate-900">Tasas BCV</p>
+          <p className="text-[11px] text-slate-500">Historial de tasas por fecha</p>
+        </div>
+      </button>
+
+      {/* Botón Inferior: Cerrar Año */}
+      <button
+        type="button"
+        onClick={() => setShowAnnualModal(true)}
+        className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200 text-xs font-bold text-slate-800 shadow-2xs transition"
+      >
+        <Archive className="w-4 h-4 text-slate-600" />
+        Cerrar Año {activeYear} e Iniciar {activeYear + 1}
+      </button>
+
+      {/* Años Consolidados */}
       {archivedYears.length > 0 && (
-        <div className="bg-white rounded-2xl border border-slate-200 p-3.5 space-y-2">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-            Años Consolidados (Histórico)
-          </h3>
+        <div className="bg-white rounded-2xl border border-slate-200 p-3 space-y-2">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            Histórico de Cierres Anuales
+          </p>
           {archivedYears.map((arch) => (
             <div
               key={arch.id}
-              className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs"
+              className="flex items-center justify-between text-xs py-1 border-t border-slate-100 first:border-t-0"
             >
-              <div>
-                <p className="font-bold text-slate-800">Año {arch.year}</p>
-                <p className="text-[11px] text-slate-500">
-                  Ingresos: {formatUSDFromCents(arch.totalIncomeUSDCents)} · Egresos:{' '}
-                  {formatUSDFromCents(arch.totalExpenseUSDCents)}
-                </p>
-              </div>
-              <span className="px-2 py-0.5 rounded bg-slate-200 text-slate-700 text-[10px] font-semibold">
-                Solo lectura
+              <span className="font-bold text-slate-800">Año {arch.year}</span>
+              <span className="text-slate-600">
+                Ingresos: {formatUSDFromCents(arch.totalIncomeUSDCents)}
               </span>
             </div>
           ))}
         </div>
       )}
 
-      {/* Modal Alerta Roja Cierre de Mes */}
-      {showCloseMonthModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4">
-          <div className="w-full max-w-[390px] bg-white rounded-2xl border-2 border-rose-600 p-4 shadow-xl space-y-3">
+      {/* Modal Alerta Roja Cierre de Mes(es) Anterior(es) */}
+      {showClosePrevModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4">
+          <div className="w-full max-w-[390px] bg-white rounded-2xl border-2 border-rose-600 p-4 shadow-2xl space-y-3">
             <div className="flex items-start gap-2.5 text-rose-700">
               <AlertTriangle className="w-6 h-6 shrink-0 text-rose-600 mt-0.5" />
               <div>
-                <h4 className="text-sm font-extrabold uppercase">
-                  Alerta: Cierre de Mes Irreversible
-                </h4>
-                <p className="text-xs text-rose-800 mt-1 leading-relaxed">
-                  Una vez cerrado <strong>{MONTHS[activeMonth]} {activeYear}</strong>,{' '}
-                  <strong>no se podrán modificar, agregar ni eliminar</strong> los datos guardados de
-                  este mes (pasará a modo solo lectura). Los saldos finales se conservarán en el
-                  arrastre hacia {activeMonth < 11 ? MONTHS[activeMonth + 1] : 'el próximo año'}.
+                <h2 className="text-sm font-extrabold uppercase">
+                  Alerta Roja: {closePrevLabel}
+                </h2>
+                <p className="text-xs text-rose-900 mt-1 leading-relaxed">
+                  Al realizar este cierre ({prevNamesText} {activeYear}),{' '}
+                  <strong>no se podrán modificar los datos guardados</strong> en esos meses (quedarán
+                  en modo solo lectura). Los saldos finales en bancos/monederos continúan en arrastre.
                 </p>
               </div>
             </div>
-
             <div className="flex gap-2 pt-2">
               <button
                 type="button"
-                onClick={() => setShowCloseMonthModal(false)}
+                onClick={() => setShowClosePrevModal(false)}
                 className="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold"
               >
                 Cancelar
@@ -239,8 +237,8 @@ export default function HomeView({
               <button
                 type="button"
                 onClick={() => {
-                  onCloseMonth(activeMonth);
-                  setShowCloseMonthModal(false);
+                  onClosePreviousMonths(unclosedPreviousMonths);
+                  setShowClosePrevModal(false);
                 }}
                 className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold"
               >
@@ -253,29 +251,24 @@ export default function HomeView({
 
       {/* Modal Cierre Anual */}
       {showAnnualModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4">
-          <div className="w-full max-w-[390px] bg-white rounded-2xl border border-slate-300 p-4 shadow-xl space-y-3">
-            <h4 className="text-sm font-extrabold text-slate-900">
-              Consolidar Cierre Anual {activeYear}
-            </h4>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4">
+          <div className="w-full max-w-[390px] bg-white rounded-2xl border border-slate-300 p-4 shadow-2xl space-y-3">
+            <h2 className="text-sm font-extrabold text-slate-900">
+              Cerrar Año {activeYear} e Iniciar {activeYear + 1}
+            </h2>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Se generará el resumen histórico de {activeYear} en modo consulta y se iniciará{' '}
-              <strong>Enero {activeYear + 1}</strong> en cero, arrastrando los saldos reales de
-              cierre de Diciembre {activeYear} en tus bancos y monederos.
+              Se guardará el resumen histórico de {activeYear} en consulta y se iniciará{' '}
+              <strong>Enero {activeYear + 1}</strong> desde cero conservando los saldos reales de
+              cierre de Diciembre.
             </p>
-
-            <label className="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs cursor-pointer">
+            <label className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs cursor-pointer">
               <input
                 type="checkbox"
                 checked={copyBudgetStructure}
                 onChange={(e) => setCopyBudgetStructure(e.target.checked)}
-                className="rounded text-slate-900"
               />
-              <span className="font-medium text-slate-800">
-                Copiar estructura de presupuesto del mes actual a Enero {activeYear + 1}
-              </span>
+              <span>Copiar estructura de presupuesto del mes actual a Enero {activeYear + 1}</span>
             </label>
-
             <div className="flex gap-2 pt-2">
               <button
                 type="button"
@@ -290,9 +283,9 @@ export default function HomeView({
                   onAnnualClose(copyBudgetStructure);
                   setShowAnnualModal(false);
                 }}
-                className="flex-1 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold"
+                className="flex-1 py-2.5 rounded-xl bg-[#0b132b] text-white text-xs font-bold"
               >
-                Cerrar Año {activeYear}
+                Consolidar e Iniciar {activeYear + 1}
               </button>
             </div>
           </div>
