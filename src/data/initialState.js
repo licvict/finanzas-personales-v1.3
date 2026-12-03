@@ -3,6 +3,11 @@ export const MONTHS = [
   'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
 ];
 
+export const MONTHS_SHORT = [
+  'Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun',
+  'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic',
+];
+
 export const FREQUENCIES = {
   semanal: { id: 'semanal', label: 'Semanal', periodsPerYear: 52, perMonthFactor: 4, shortUnit: 'sem' },
   quincenal: { id: 'quincenal', label: 'Quincenal', periodsPerYear: 26, perMonthFactor: 2, shortUnit: 'quinc' },
@@ -32,6 +37,7 @@ export const BLOCKS_META = {
     shortLabel: 'Fijos',
     badgeClass: 'bg-indigo-100 text-indigo-800 border-indigo-200',
     barClass: 'bg-indigo-600',
+    activeCardClass: 'border-indigo-600 ring-1 ring-indigo-600',
     hasProration: false,
   },
   variables: {
@@ -40,6 +46,7 @@ export const BLOCKS_META = {
     shortLabel: 'Variables',
     badgeClass: 'bg-amber-100 text-amber-800 border-amber-200',
     barClass: 'bg-amber-500',
+    activeCardClass: 'border-amber-500 ring-1 ring-amber-500',
     hasProration: false,
   },
   deudas: {
@@ -48,6 +55,7 @@ export const BLOCKS_META = {
     shortLabel: 'Deudas',
     badgeClass: 'bg-rose-100 text-rose-800 border-rose-200',
     barClass: 'bg-rose-600',
+    activeCardClass: 'border-rose-600 ring-1 ring-rose-600',
     hasProration: true,
   },
   ahorros: {
@@ -56,6 +64,7 @@ export const BLOCKS_META = {
     shortLabel: 'Ahorros',
     badgeClass: 'bg-emerald-100 text-emerald-800 border-emerald-200',
     barClass: 'bg-emerald-600',
+    activeCardClass: 'border-emerald-600 ring-1 ring-emerald-600',
     hasProration: true,
   },
 };
@@ -90,10 +99,62 @@ export const EXTERNAL_PLATFORMS = [
 ];
 
 export const BS_PAYMENT_METHODS = [
-  { id: 'pago_movil', label: 'Pago Móvil (0,30% / mín. 14 Bs.)', isInterbank: true },
-  { id: 'transf_inter', label: 'Transf. Interbancaria (0,30% / mín. 14 Bs.)', isInterbank: true },
-  { id: 'pos', label: 'Punto de Venta (0,00%)', isInterbank: false },
-  { id: 'transf_mismo', label: 'Transf. Mismo Banco (0,00%)', isInterbank: false },
+  { id: 'pago_movil', label: 'Pago Móvil (0.30% / mín. 14 Bs.)', isInterbank: true },
+  { id: 'transf_inter', label: 'Transf. Interbancaria (0.30% / mín. 14 Bs.)', isInterbank: true },
+  { id: 'pos', label: 'Punto de Venta (0.00%)', isInterbank: false },
+  { id: 'transf_mismo', label: 'Transf. Mismo Banco (0.00%)', isInterbank: false },
+];
+
+// Cuentas precreadas con saldo 0.00
+export const INITIAL_ACCOUNTS = [
+  {
+    id: 'acc_bdv_bs',
+    name: 'Banco de Venezuela (0102)',
+    type: 'nacional_bs',
+    currency: 'BS',
+    platformId: null,
+    defaultFeePercent: 0,
+  },
+  {
+    id: 'acc_banesco_bs',
+    name: 'Banesco (0134)',
+    type: 'nacional_bs',
+    currency: 'BS',
+    platformId: null,
+    defaultFeePercent: 0,
+  },
+  {
+    id: 'acc_mercantil_bs',
+    name: 'Mercantil (0105)',
+    type: 'nacional_bs',
+    currency: 'BS',
+    platformId: null,
+    defaultFeePercent: 0,
+  },
+  {
+    id: 'acc_bvc_bs',
+    name: 'Banco Venezolano de Crédito (0104)',
+    type: 'nacional_bs',
+    currency: 'BS',
+    platformId: null,
+    defaultFeePercent: 0,
+  },
+  {
+    id: 'acc_zelle_usd',
+    name: 'Efectivo USD / Zelle',
+    type: 'externo_usd',
+    currency: 'USD',
+    platformId: 'zelle',
+    defaultFeePercent: 0,
+  },
+  {
+    id: 'acc_binance_usd',
+    name: 'Binance',
+    type: 'externo_usd',
+    currency: 'USD',
+    platformId: 'binance',
+    defaultFeePercent: 0,
+  },
 ];
 
 export const createEmptyMonth = () => ({
@@ -111,22 +172,25 @@ export const createInitialYearData = () => {
   }
   return {
     months,
-    baseBalancesCents: {}, // { [accountId]: number } ajustes manuales opcionales en Enero
+    baseBalancesCents: {},
   };
 };
 
 export const createInitialAppState = () => {
-  const currentYear = new Date().getFullYear();
-  const todayISO = new Date().toISOString().slice(0, 10);
+  const now = new Date();
+  const currentYear = now.getFullYear();
+  const currentMonth = now.getMonth();
+  const todayISO = now.toISOString().slice(0, 10);
+
   return {
     activeYear: currentYear,
-    activeMonth: 0, // Enero
-    accounts: [], // Inicia vacío; el usuario crea sus bancos nacionales y monederos, todos con saldo 0.00
+    activeMonth: currentMonth,
+    accounts: INITIAL_ACCOUNTS,
     rates: [
       {
         id: 'rate_init',
         date: todayISO,
-        value: 50.0,
+        value: 937.0,
         note: 'Tasa BCV inicial',
       },
     ],
