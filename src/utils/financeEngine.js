@@ -1,6 +1,6 @@
 import { FREQUENCIES } from '../data/initialState';
 
-// Conversión estricta a céntimos enteros para precisión monetaria
+// Precisión monetaria estricta en céntimos enteros
 export const toCents = (val) => {
   const num = Number(val);
   if (!Number.isFinite(num)) return 0;
@@ -29,7 +29,6 @@ export const formatBSFromCents = (cents) =>
 export const formatMoneyByCurrency = (cents, currency) =>
   currency === 'BS' ? formatBSFromCents(cents) : formatUSDFromCents(cents);
 
-// Conversión bidireccional usando tasa BCV exacta
 export const convertCents = (amountCents, fromCurrency, toCurrency, rate) => {
   if (!rate || rate <= 0 || fromCurrency === toCurrency) return amountCents;
   const amount = fromCents(amountCents);
@@ -58,12 +57,6 @@ export const calculateBsBankFeeCents = (amountBsCents, methodId) => {
   return 0;
 };
 
-/**
- * Cálculo de comisión en gastos según tipo de cuenta y moneda:
- * - Banco Nacional Bs.: 0.30% (mín. 14 Bs. si <= 4667 Bs.) o 0.00% POS/Mismo banco
- * - Banco Nacional $ (Moneda Extranjera): IGTF 3.00% por defecto (configurable) en Registro de Gastos
- * - Monedero / Externo ($): porcentaje propio de plataforma (0% por defecto salvo configuración)
- */
 export const calculateExpenseFeeCents = ({
   amountCents,
   accountType,
@@ -80,9 +73,9 @@ export const calculateExpenseFeeCents = ({
 };
 
 /**
- * Regla de Prorrateo Independiente para Deudas y Ahorros:
- * - Si term === 'manual': se toma el monto tal cual sin prorratear (1 cuota).
- * - Si term es 1..12 meses: se multiplica plazo en meses por factor de frecuencia (4 sem, 2 quinc, 1 mes).
+ * Prorrateo independiente para Deudas y Metas de Ahorro:
+ * - Si term === 'manual': toma el monto tal cual sin prorratear.
+ * - Si term es 1..12 meses: divide entre (meses * factor de frecuencia).
  */
 export const calculateProratedBudgetItem = (totalCents, term, paymentFrequency) => {
   if (term === 'manual') {
@@ -103,19 +96,27 @@ export const calculateProratedBudgetItem = (totalCents, term, paymentFrequency) 
   };
 };
 
-// Evalúa los 4 bloques del presupuesto del mes en céntimos de USD
-export const evaluateMonthBudget = (monthData, totalIncomeUSDCents) => {
+// Evalúa los 4 bloques del presupuesto del mes en céntimos USD
+export const evaluateMonthBudget = (monthData, totalIncomeUSDCents, rateVal = 937) => {
   const items = monthData?.budgetItems || [];
   const blockTotalsCents = { fijos: 0, variables: 0, deudas: 0, ahorros: 0 };
 
   const enrichedItems = items.map((item) => {
-    let periodicCents = item.amountCents || 0;
+    const rawCents = item.amountCents || 0;
+    const baseUSDCents =
+      item.currency === 'BS' ? convertCents(rawCents, 'BS', 'USD', rateVal) : rawCents;
+
+    let periodicCents = baseUSDCents;
     let totalInstallments = 1;
     let isManual = true;
 
     if (item.block === 'deudas' || item.block === 'ahorros') {
+      const goalRawCents = item.totalGoalCents ?? rawCents;
+      const goalUSDCents =
+        item.currency === 'BS' ? convertCents(goalRawCents, 'BS', 'USD', rateVal) : goalRawCents;
+
       const res = calculateProratedBudgetItem(
-        item.totalGoalCents ?? item.amountCents ?? 0,
+        goalUSDCents,
         item.term || 'manual',
         item.paymentFrequency || 'mensual'
       );
@@ -143,10 +144,22 @@ export const evaluateMonthBudget = (monthData, totalIncomeUSDCents) => {
     blockTotalsCents.ahorros;
 
   const percentages = {
-    fijos: totalBudgetedUSDCents > 0 ? Math.round((blockTotalsCents.fijos / totalBudgetedUSDCents) * 1000) / 10 : 0,
-    variables: totalBudgetedUSDCents > 0 ? Math.round((blockTotalsCents.variables / totalBudgetedUSDCents) * 1000) / 10 : 0,
-    deudas: totalBudgetedUSDCents > 0 ? Math.round((blockTotalsCents.deudas / totalBudgetedUSDCents) * 1000) / 10 : 0,
-    ahorros: totalBudgetedUSDCents > 0 ? Math.round((blockTotalsCents.ahorros / totalBudgetedUSDCents) * 1000) / 10 : 0,
+    fijos:
+      totalBudgetedUSDCents > 0
+        ? Math.round((blockTotalsCents.fijos / totalBudgetedUSDCents) * 1000) / 10
+        : 0,
+    variables:
+      totalBudgetedUSDCents > 0
+        ? Math.round((blockTotalsCents.variables / totalBudgetedUSDCents) * 1000) / 10
+        : 0,
+    deudas:
+      totalBudgetedUSDCents > 0
+        ? Math.round((blockTotalsCents.deudas / totalBudgetedUSDCents) * 1000) / 10
+        : 0,
+    ahorros:
+      totalBudgetedUSDCents > 0
+        ? Math.round((blockTotalsCents.ahorros / totalBudgetedUSDCents) * 1000) / 10
+        : 0,
   };
 
   const exceedsIncome = totalIncomeUSDCents > 0 && totalBudgetedUSDCents > totalIncomeUSDCents;
@@ -162,13 +175,8 @@ export const evaluateMonthBudget = (monthData, totalIncomeUSDCents) => {
   };
 };
 
-/**
- * Calcula los movimientos de un mes sobre cada cuenta y devuelve:
- * - Ingresos totales del mes en USD céntimos
- * - Ejecutado por bloque en USD céntimos
- * - Flujo neto por cuenta en el mes (ingresos - egresos - comisiones en moneda nativa de la cuenta)
- */
-export const evaluateMonthTransactions = (monthData, accountsMap) => {
+// Evalúa movimientos de un mes y calcula flujo neto por cuenta
+export const evaluateMonthTransactions = (monthData) => {
   const txs = monthData?.transactions || [];
   let totalIncomeUSDCents = 0;
   const executedByBlockUSDCents = { fijos: 0, variables: 0, deudas: 0, ahorros: 0 };
@@ -184,21 +192,22 @@ export const evaluateMonthTransactions = (monthData, accountsMap) => {
 
     if (tx.type === 'income') {
       const amountCents = tx.amountCents || 0;
-      const usdCents = tx.currency === 'USD' ? amountCents : convertCents(amountCents, 'BS', 'USD', rate);
+      const usdCents =
+        tx.currency === 'USD' ? amountCents : convertCents(amountCents, 'BS', 'USD', rate);
       totalIncomeUSDCents += usdCents;
       addDelta(tx.accountId, amountCents);
     } else if (tx.type === 'expense') {
       const amountCents = tx.amountCents || 0;
       const feeCents = tx.feeCents || 0;
       const totalOutCents = amountCents + feeCents;
-      const usdCents = tx.currency === 'USD' ? totalOutCents : convertCents(totalOutCents, 'BS', 'USD', rate);
+      const usdCents =
+        tx.currency === 'USD' ? totalOutCents : convertCents(totalOutCents, 'BS', 'USD', rate);
 
       if (executedByBlockUSDCents[tx.block] !== undefined) {
         executedByBlockUSDCents[tx.block] += usdCents;
       }
       addDelta(tx.accountId, -totalOutCents);
     } else if (tx.type === 'fx') {
-      // Compra o Venta de $
       const sourceOutCents = (tx.sourceAmountCents || 0) + (tx.feeCents || 0);
       const destInCents = tx.destAmountCents || 0;
       addDelta(tx.sourceAccountId, -sourceOutCents);
@@ -213,13 +222,9 @@ export const evaluateMonthTransactions = (monthData, accountsMap) => {
   };
 };
 
-/**
- * Arrastre automático en cadena de Enero (0) a Diciembre (11) para el módulo Flujo de Caja:
- * Saldo Final Mes M = Saldo Inicial Mes M + Ingresos Mes M - Egresos y Comisiones Mes M
- * Saldo Inicial Mes M+1 = Saldo Final Mes M
- */
+// Arrastre automático en cadena de Enero (0) a Diciembre (11) para Flujo de Caja
 export const computeYearAccountBalances = (yearData, accounts) => {
-  const chain = {}; // { [monthIndex]: { [accountId]: { openingCents, deltaCents, closingCents } } }
+  const chain = {};
   const baseBalances = yearData?.baseBalancesCents || {};
 
   for (let m = 0; m < 12; m++) {
@@ -229,9 +234,7 @@ export const computeYearAccountBalances = (yearData, accounts) => {
 
     accounts.forEach((acc) => {
       const openingCents =
-        m === 0
-          ? baseBalances[acc.id] || 0
-          : chain[m - 1][acc.id]?.closingCents || 0;
+        m === 0 ? baseBalances[acc.id] || 0 : chain[m - 1][acc.id]?.closingCents || 0;
       const deltaCents = netDeltaByAccountCents[acc.id] || 0;
       const closingCents = openingCents + deltaCents;
 
@@ -244,4 +247,31 @@ export const computeYearAccountBalances = (yearData, accounts) => {
   }
 
   return chain;
+};
+
+/**
+ * Determina meses anteriores culminados y no cerrados respecto al mes seleccionado
+ * o al mes calendario actual si el año seleccionado es menor.
+ */
+export const getUnclosedCulminatedPreviousMonths = (yearData, activeYear, activeMonth) => {
+  const now = new Date();
+  const realYear = now.getFullYear();
+  const realMonth = now.getMonth();
+
+  let maxCulminatedIdx = -1;
+  if (activeYear < realYear) {
+    maxCulminatedIdx = 11;
+  } else if (activeYear === realYear) {
+    maxCulminatedIdx = Math.min(activeMonth - 1, realMonth - 1);
+  } else {
+    maxCulminatedIdx = activeMonth - 1;
+  }
+
+  const pending = [];
+  for (let i = 0; i <= maxCulminatedIdx; i++) {
+    if (!yearData?.months?.[i]?.closed) {
+      pending.push(i);
+    }
+  }
+  return pending;
 };
