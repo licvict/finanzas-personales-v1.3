@@ -8,7 +8,6 @@
   }
 }
 
-/* Ocultar barras de desplazamiento en la cinta de meses manteniendo scroll táctil */
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
